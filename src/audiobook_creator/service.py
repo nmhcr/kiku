@@ -409,7 +409,14 @@ def synthesize(
 
         manifest = _load_manifest(config_path, settings)
         manifest.sync(chapters)
-        targets = [chapter for chapter in chapters if force or not manifest.is_done(chapter.number)]
+        targets = [
+            chapter
+            for chapter in chapters
+            if force
+            or not manifest.is_done(
+                chapter.number, config_path.parent, settings.audio_dir
+            )
+        ]
         if only is not None:
             wanted = set(only)
             targets = [chapter for chapter in targets if chapter.number in wanted]

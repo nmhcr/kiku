@@ -111,6 +111,14 @@ class OutputSettings:
                 "unknown output.name_pattern placeholder(s): "
                 + ", ".join(sorted(unknown))
             )
+        for _literal, name, format_spec, _conversion in string.Formatter().parse(
+            self.name_pattern
+        ):
+            if name in ("chapter", "range") and format_spec and format_spec[-1] in "dboxXeEfFgG%":
+                raise ValueError(
+                    "output.name_pattern cannot use numeric formatting for "
+                    "{chapter} or {range}"
+                )
         if self.chapters_per_file > 0 and not fields & {"chapter", "range"}:
             raise ValueError(
                 "output.name_pattern must contain {chapter} or {range} when "

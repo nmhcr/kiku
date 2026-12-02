@@ -83,20 +83,29 @@ class OnnxSynthesizer:
             raise RuntimeError("ONNX engine is not loaded; call load() first")
         return int(self._config.get("sample_rate", 24000))
 
-    def _utterances(self, text: str, limit: int) -> list[Any]:
-        """Phonemize text into utterances of at most ``limit`` tokens."""
+    def _utterances(self, text: str, limit: int) -> list[np.ndarray]:
+        """Synthesize text in utterances of at most ``limit`` tokens."""
         if not any(char.isalnum() for char in text):
             return []
         try:
             phones = self._phonemize(text)
         except ValueError:
             return []
+        error: Exception | None = None
         if len(phones.ids) <= limit:
-            return [phones]
+            try:
+                return [self._run(phones)]
+            except Exception as exc:
+                # The graph can reject an utterance even within the token
+                # limit, e.g. a slow speed stretching it past max_frames.
+                # Mirror the torch backend: split it and retry.
+                error = exc
         pieces = shorter(text)
         if not pieces:
+            if error is not None:
+                raise error
             raise ValueError(f"one word is too long to speak: {text[:40]!r}")
-        result = []
+        result: list[np.ndarray] = []
         for piece in pieces:
             result.extend(self._utterances(piece, limit))
         return result
@@ -125,8 +134,7 @@ class OnnxSynthesizer:
         limit = int(self._config.get("model", {}).get("max_tokens", 512)) - 12
         waves: list[np.ndarray] = []
         for sentence in sentences(finished(text)):
-            for phones in self._utterances(sentence, limit):
-                waves.append(self._run(phones))
+            waves.extend(self._utterances(sentence, limit))
         if not waves:
             raise ValueError(f"nothing in the text could be read: {ENGLISH_ONLY}")
         return limit_peak(np.concatenate(waves))

@@ -1,6 +1,3 @@
-// Kiku browser app. All state lives in IndexedDB; all synthesis happens in
-// engine/worker.js. No network calls after the 8 MB model is cached.
-
 import { defaultSettings, normalizeSettings, describePlan } from "./lib/settings.js";
 import { readSource, splitChapters } from "./lib/book.js";
 import { groupChapters, outputPlans, buildOutputBlob } from "./lib/assemble.js";

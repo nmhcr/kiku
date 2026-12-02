@@ -2,6 +2,7 @@ import importlib.util
 import os
 import tempfile
 import unittest
+import numpy as np
 from pathlib import Path
 from unittest.mock import patch
 
@@ -52,6 +53,44 @@ class PhonemizerDetectionTest(unittest.TestCase):
             with patch.dict(os.environ, {"DIZIONE_DATA": "/custom/data"}):
                 create_synthesizer(settings)
                 self.assertEqual(os.environ["DIZIONE_DATA"], "/custom/data")
+
+
+class FakePhones:
+    def __init__(self, text: str) -> None:
+        count = len(text.split())
+        self.ids = [1] * count
+        self.stress = [1] * count
+
+
+class UtteranceSplitTest(unittest.TestCase):
+    def test_model_rejection_splits_utterance(self):
+        synth = object.__new__(OnnxSynthesizer)
+        synth._session = object()
+        synth._config = {"model": {"max_tokens": 16}}
+        synth._phonemize = lambda text: FakePhones(text)
+        attempted: list[int] = []
+
+        def run(phones):
+            attempted.append(len(phones.ids))
+            if len(phones.ids) > 2:
+                raise RuntimeError("too long for the graph")
+            return np.ones(3, dtype=np.float32)
+
+        synth._run = run
+        wave = synth.synthesize("one two three four")
+        self.assertEqual(len(wave), 6)
+        self.assertEqual(attempted, [4, 2, 2])
+
+    def test_single_word_keeps_model_error(self):
+        synth = object.__new__(OnnxSynthesizer)
+        synth._phonemize = lambda text: FakePhones(text)
+
+        def run(_phones):
+            raise RuntimeError("model failed")
+
+        synth._run = run
+        with self.assertRaisesRegex(RuntimeError, "model failed"):
+            synth._utterances("word", 10)
 
 
 @unittest.skipUnless(HAS_ONNX, "ONNX Runtime or ONNX weights are not installed")

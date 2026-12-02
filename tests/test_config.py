@@ -78,6 +78,19 @@ class ConfigTest(unittest.TestCase):
                 Path("."),
             )
 
+    def test_numeric_name_pattern_rejected(self):
+        with self.assertRaises(ValueError):
+            settings_from_dict(
+                {
+                    "book": {"title": "x"},
+                    "output": {
+                        "chapters_per_file": 2,
+                        "name_pattern": "{title}_{chapter:03d}",
+                    },
+                },
+                Path("."),
+            )
+
     def test_render_includes_output_section(self):
         text = render_config("Book", chapters_per_file=10, name_pattern="{title} {chapter}")
         self.assertIn("[output]", text)

@@ -43,8 +43,32 @@ class Manifest:
             updated.append(state)
         self.chapters = updated
 
-    def is_done(self, number: int) -> bool:
-        return any(c.number == number and c.status == "done" for c in self.chapters)
+    def _clip_path(
+        self, state: ChapterState, base: Path, audio_dir: Path | None = None
+    ) -> Path:
+        path = Path(state.file or "")
+        if path.is_absolute():
+            return path
+        root_path = base / path
+        if root_path.is_file() or audio_dir is None:
+            return root_path
+        return audio_dir / path.name
+
+    def is_done(
+        self,
+        number: int,
+        base: Path | None = None,
+        audio_dir: Path | None = None,
+    ) -> bool:
+        for state in self.chapters:
+            if state.number != number or state.status != "done":
+                continue
+            if base is None:
+                return True
+            if not state.file:
+                return False
+            return self._clip_path(state, base, audio_dir).is_file()
+        return False
 
     def pending_numbers(self) -> list[int]:
         return [c.number for c in self.chapters if c.status != "done"]
@@ -78,17 +102,7 @@ class Manifest:
         for state in sorted(self.chapters, key=lambda c: c.number):
             if state.status != "done" or not state.file:
                 continue
-            path = Path(state.file)
-            if path.is_absolute():
-                files.append(path)
-                continue
-            root_path = base / path
-            if root_path.is_file():
-                files.append(root_path)
-            elif audio_dir is not None:
-                files.append(audio_dir / path.name)
-            else:
-                files.append(root_path)
+            files.append(self._clip_path(state, base, audio_dir))
         return files
 
     @classmethod

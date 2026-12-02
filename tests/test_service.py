@@ -92,6 +92,15 @@ class ServiceTest(unittest.TestCase):
             second = synthesize(self.config)
         self.assertEqual((second.synthesized, second.skipped), (0, 2))
 
+    def test_synthesize_recreates_missing_clip(self):
+        with patch("audiobook_creator.service.create_synthesizer", return_value=FakeEngine()):
+            synthesize(self.config)
+            clip = self.info.config_path.parent / "audio" / "chapter_0001.wav"
+            clip.unlink()
+            result = synthesize(self.config)
+            self.assertEqual(result.synthesized, 1)
+            self.assertTrue(clip.is_file())
+
     def test_synthesize_failure_is_recorded(self):
         events = []
         with patch(
